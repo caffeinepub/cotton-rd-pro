@@ -140,9 +140,9 @@ export function useDeleteScan() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: bigint) => {
+    mutationFn: async (params: { id: bigint; requestingUserId: bigint }) => {
       if (!actor) throw new Error("Actor not available");
-      await actor.deleteScan(id);
+      await actor.deleteScan(params.id, params.requestingUserId);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["scans"] });
@@ -154,9 +154,9 @@ export function useClearAllScans() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
+    mutationFn: async (requestingUserId: bigint) => {
       if (!actor) throw new Error("Actor not available");
-      await actor.clearAllScans();
+      await actor.clearAllScans(requestingUserId);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["scans"] });
@@ -198,9 +198,15 @@ export function useCreateUser() {
       name: string;
       pin: string;
       isAdmin: boolean;
+      requestingUserId: bigint;
     }) => {
       if (!actor) throw new Error("Actor not available");
-      return actor.createUser(params.name, params.pin, params.isAdmin);
+      return actor.createUser(
+        params.name,
+        params.pin,
+        params.isAdmin,
+        params.requestingUserId,
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -212,9 +218,17 @@ export function useUpdateUserPin() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (params: { userId: bigint; newPin: string }) => {
+    mutationFn: async (params: {
+      userId: bigint;
+      newPin: string;
+      requestingUserId: bigint;
+    }) => {
       if (!actor) throw new Error("Actor not available");
-      return actor.updateUserPin(params.userId, params.newPin);
+      return actor.updateUserPin(
+        params.userId,
+        params.newPin,
+        params.requestingUserId,
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -226,9 +240,12 @@ export function useDeleteUser() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (userId: bigint) => {
+    mutationFn: async (params: {
+      userId: bigint;
+      requestingUserId: bigint;
+    }) => {
       if (!actor) throw new Error("Actor not available");
-      return actor.deleteUser(userId);
+      return actor.deleteUser(params.userId, params.requestingUserId);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });

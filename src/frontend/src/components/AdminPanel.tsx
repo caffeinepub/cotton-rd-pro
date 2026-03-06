@@ -66,7 +66,10 @@ function validatePin(pin: string): string | null {
 
 // ── Add User Dialog ───────────────────────────────────────────────────────────
 
-function AddUserDialog({ onCreated }: { onCreated?: () => void }) {
+function AddUserDialog({
+  onCreated,
+  currentUserId,
+}: { onCreated?: () => void; currentUserId: bigint }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [pin, setPin] = useState("");
@@ -93,7 +96,12 @@ function AddUserDialog({ onCreated }: { onCreated?: () => void }) {
     if (hasError) return;
 
     try {
-      await createUser.mutateAsync({ name: name.trim(), pin, isAdmin });
+      await createUser.mutateAsync({
+        name: name.trim(),
+        pin,
+        isAdmin,
+        requestingUserId: currentUserId,
+      });
       toast.success(`User "${name.trim()}" created`);
       setOpen(false);
       setName("");
@@ -249,9 +257,11 @@ function AddUserDialog({ onCreated }: { onCreated?: () => void }) {
 function ChangePinDialog({
   user,
   idx,
+  currentUserId,
 }: {
   user: AppUser;
   idx: number;
+  currentUserId: bigint;
 }) {
   const [open, setOpen] = useState(false);
   const [newPin, setNewPin] = useState("");
@@ -265,7 +275,11 @@ function ChangePinDialog({
       return;
     }
     try {
-      await updatePin.mutateAsync({ userId: user.id, newPin });
+      await updatePin.mutateAsync({
+        userId: user.id,
+        newPin,
+        requestingUserId: currentUserId,
+      });
       toast.success(`PIN updated for ${user.name}`);
       setOpen(false);
       setNewPin("");
@@ -383,7 +397,10 @@ export default function AdminPanel({ currentUser }: AdminPanelProps) {
   const handleDelete = async (userId: bigint, userName: string) => {
     setDeletingId(userId);
     try {
-      await deleteUser.mutateAsync(userId);
+      await deleteUser.mutateAsync({
+        userId,
+        requestingUserId: currentUser.id,
+      });
       toast.success(`User "${userName}" deleted`);
       // If admin deletes their own account (shouldn't happen, but just in case)
       if (userId === currentUser.id) {
@@ -409,7 +426,7 @@ export default function AdminPanel({ currentUser }: AdminPanelProps) {
             registered
           </p>
         </div>
-        <AddUserDialog />
+        <AddUserDialog currentUserId={currentUser.id} />
       </div>
 
       {/* Content */}
@@ -515,7 +532,11 @@ export default function AdminPanel({ currentUser }: AdminPanelProps) {
 
                   {/* Actions */}
                   <div className="flex items-center gap-1 shrink-0">
-                    <ChangePinDialog user={user} idx={idx + 1} />
+                    <ChangePinDialog
+                      user={user}
+                      idx={idx + 1}
+                      currentUserId={currentUser.id}
+                    />
 
                     {!isSelf && (
                       <AlertDialog>

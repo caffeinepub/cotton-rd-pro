@@ -81,7 +81,7 @@ export default function HistoryView({ currentUser }: HistoryViewProps) {
   const handleDelete = async (id: bigint) => {
     setDeletingId(id);
     try {
-      await deleteScan.mutateAsync(id);
+      await deleteScan.mutateAsync({ id, requestingUserId: currentUser.id });
       toast.success("Scan deleted");
     } catch {
       toast.error("Failed to delete scan");
@@ -91,7 +91,7 @@ export default function HistoryView({ currentUser }: HistoryViewProps) {
 
   const handleClearAll = async () => {
     try {
-      await clearAll.mutateAsync();
+      await clearAll.mutateAsync(currentUser.id);
       toast.success("All scans cleared");
     } catch {
       toast.error("Failed to clear scans");

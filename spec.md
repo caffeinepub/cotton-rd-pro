@@ -1,41 +1,32 @@
 # Cotton Rd Pro
 
 ## Current State
-Single-user cotton grading app with:
-- Camera-based Rd/+b scanning with auto-calibration (HVI 1000 style)
-- Sample details: Company Name, Lot No., PR No.
-- Scan history stored in backend (all scans in one global list)
-- HVI 1000-style report with grade distribution, color quad grid, CSV export
-- Offline support with sync on reconnect
+
+The app has a PIN-based multi-user system (not Internet Identity). Users log in by selecting their name and entering a 4-digit PIN. The backend has `createUser`, `updateUserPin`, and `deleteUser` functions that are gated with `AccessControl.isAdmin(accessControlState, caller)` -- which checks the IC principal, not the app-level PIN login. Since all users are anonymous IC principals (not Internet Identity users), every call to these functions fails with "Unauthorized", making it impossible to create, update, or delete users.
+
+Scan functions (`addScan`, `deleteScan`, `getAllScans`, `getScansByUser`) also require IC-level `#user` permission, which anonymous callers don't have.
 
 ## Requested Changes (Diff)
 
 ### Add
-- **User accounts**: Admin can create multiple named users (e.g. "Operator 1", "Lab Tech A") with a username and PIN
-- **Login screen**: Simple username + PIN login shown before the main app
-- **Admin panel** (tab): Admin user can create, rename, and delete users; view per-user scan counts
-- **User context**: Each scan is tagged with the userId of the logged-in user
-- **Per-user data view**: History and Report tabs filter scans by the currently logged-in user (admin can view all or filter by user)
-- **Logout button**: In the header, logged-in username displayed with a logout option
+- A `requestingUserId: Nat` parameter to `createUser`, `updateUserPin`, and `deleteUser` so the backend can verify app-level admin status before performing the action.
+- An internal helper `requireAppAdmin(requestingUserId: Nat)` that checks the `users` map to confirm the requesting user exists and `isAdmin == true`.
 
 ### Modify
-- Backend: Add `userId` field to `CottonScan`; add user management functions (`createUser`, `deleteUser`, `listUsers`, `validatePin`)
-- `addScan`: accepts `userId` parameter
-- `getAllScans`: admin returns all scans; regular users return their own scans only
-- ScannerView: passes `userId` to `addScan`
-- HistoryView / ReportView: filter by logged-in user (unless admin)
-- Header: show logged-in user name + logout
+- `createUser(name, pin, isAdmin, requestingUserId)` -- remove IC auth check, use `requireAppAdmin` instead. Fix ID generation to use `maxId + 1` (not `size + 1`) to avoid collisions after deletions.
+- `updateUserPin(userId, newPin, requestingUserId)` -- remove IC auth check, use `requireAppAdmin`.
+- `deleteUser(userId, requestingUserId)` -- remove IC auth check, use `requireAppAdmin`.
+- `addScan`, `deleteScan`, `getAllScans`, `getScansByUser` -- remove IC-level `#user` permission checks so anonymous callers (all app users) can access them.
+- `clearAllScans` -- remove IC admin check; accept `requestingUserId: Nat` and use `requireAppAdmin`.
 
 ### Remove
-- Nothing removed
+- IC-level authorization checks (`AccessControl.isAdmin`, `AccessControl.hasPermission`) from all user-management and scan functions.
 
 ## Implementation Plan
-1. Update backend Motoko: add `User` type (id, name, pin hash), user CRUD functions, update `CottonScan` with `userId`, update `getAllScans` to be caller-aware
-2. Select `authorization` component for identity
-3. Update `backend.d.ts` to reflect new API
-4. Add `AuthContext` / `useAuth` hook managing logged-in user state (stored in localStorage)
-5. Add `LoginScreen` component (username list + PIN entry)
-6. Add `AdminPanel` component (create/delete users, view scan counts per user)
-7. Update `ScannerView` to pass `userId` on scan save
-8. Update `HistoryView` and `ReportView` to filter by current user (admin sees all with user filter dropdown)
-9. Update `App.tsx`: show `LoginScreen` if not logged in; add Users tab for admin; show user name + logout in header
+
+1. Keep `MixinAuthorization` / `AccessControl` for the existing `_initializeAccessControlWithSecret` plumbing (required by `useActor.ts`).
+2. Add `requireAppAdmin` helper that looks up the user by ID in the `users` map and traps if not found or not admin.
+3. Update `createUser`, `updateUserPin`, `deleteUser`, `clearAllScans` signatures to accept `requestingUserId: Nat` and call `requireAppAdmin`.
+4. Remove `AccessControl.hasPermission` guards from `addScan`, `deleteScan`, `getAllScans`, `getScansByUser`.
+5. Keep all other logic (Admin seeding, `listUsers`, `getUserById`, `validatePin`, scan storage) unchanged.
+6. Update frontend `useQueries.ts` hooks to pass `currentUser.id` (BigInt → Nat) when calling `createUser`, `updateUserPin`, `deleteUser`, and `clearAllScans`.

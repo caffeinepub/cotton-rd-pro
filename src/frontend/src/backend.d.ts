@@ -38,10 +38,10 @@ export enum UserRole {
 export interface backendInterface {
     addScan(id: bigint, timestamp: bigint, rdValue: number, plusBValue: number, grade: string, note: string, companyName: string, lotNo: string, prNo: string, userId: bigint): Promise<void>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
-    clearAllScans(): Promise<void>;
-    createUser(name: string, pin: string, isAdmin: boolean): Promise<bigint>;
-    deleteScan(id: bigint): Promise<void>;
-    deleteUser(userId: bigint): Promise<void>;
+    clearAllScans(requestingUserId: bigint): Promise<void>;
+    createUser(name: string, pin: string, isAdmin: boolean, requestingUserId: bigint): Promise<bigint>;
+    deleteScan(id: bigint, requestingUserId: bigint): Promise<void>;
+    deleteUser(userId: bigint, requestingUserId: bigint): Promise<void>;
     getAllScans(): Promise<Array<CottonScan>>;
     getCallerUserProfile(): Promise<UserProfile | null>;
     getCallerUserRole(): Promise<UserRole>;
@@ -51,6 +51,6 @@ export interface backendInterface {
     isCallerAdmin(): Promise<boolean>;
     listUsers(): Promise<Array<AppUser>>;
     saveCallerUserProfile(profile: UserProfile): Promise<void>;
-    updateUserPin(userId: bigint, newPin: string): Promise<void>;
+    updateUserPin(userId: bigint, newPin: string, requestingUserId: bigint): Promise<void>;
     validatePin(userId: bigint, pin: string): Promise<boolean>;
 }

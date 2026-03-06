@@ -2,15 +2,16 @@ import Map "mo:core/Map";
 import Array "mo:core/Array";
 import Runtime "mo:core/Runtime";
 import Int "mo:core/Int";
-import Nat "mo:core/Nat";
 import Order "mo:core/Order";
-import Float "mo:core/Float";
 import Time "mo:core/Time";
 import Principal "mo:core/Principal";
-import Migration "migration";
+import Nat "mo:core/Nat";
+import Float "mo:core/Float";
 import MixinAuthorization "authorization/MixinAuthorization";
 import AccessControl "authorization/access-control";
+import Migration "migration";
 
+// Apply migration on upgrade
 (with migration = Migration.run)
 actor {
   type AppUser = {
@@ -52,8 +53,20 @@ actor {
   let scans = Map.empty<Nat, CottonScan>();
   let userProfiles = Map.empty<Principal, UserProfile>();
 
-  // Initialize with default admin user
-  system func preupgrade() {
+  // Seed admin user at actor initialization (fresh deploy)
+  do {
+    let admin : AppUser = {
+      id = 1;
+      name = "Admin";
+      pin = "0000";
+      isAdmin = true;
+      createdAt = Time.now();
+    };
+    users.add(1, admin);
+  };
+
+  // Re-seed admin after upgrade if users map is empty
+  system func postupgrade() {
     if (users.isEmpty()) {
       let admin : AppUser = {
         id = 1;
@@ -67,9 +80,34 @@ actor {
   };
 
   // --------------------
+  // Internal Helper for App-Level Admin Check
+  // --------------------
+  func requireAppAdmin(requestingUserId : Nat) {
+    switch (users.get(requestingUserId)) {
+      case (null) {
+        Runtime.trap("Unauthorized: No user for this ID found. You are not an app-level admin.");
+      };
+      case (?user) {
+        if (not user.isAdmin) {
+          Runtime.trap("Unauthorized: You are not an app-level admin.");
+        };
+      };
+    };
+  };
+
+  // --------------------
+  // Internal Helper to Check if User is Admin
+  // --------------------
+  func isAppAdmin(userId : Nat) : Bool {
+    switch (users.get(userId)) {
+      case (null) { false };
+      case (?user) { user.isAdmin };
+    };
+  };
+
+  // --------------------
   // User Profile Management
   // --------------------
-
   public query ({ caller }) func getCallerUserProfile() : async ?UserProfile {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
       Runtime.trap("Unauthorized: Only users can access profiles");
@@ -92,45 +130,48 @@ actor {
   };
 
   // --------------------
-  // User Management (Admin Only)
+  // User Management
   // --------------------
-
-  public query ({ caller }) func listUsers() : async [AppUser] {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Unauthorized: Only admins can list users");
-    };
+  // PUBLIC - no auth required (login screen needs to show user list before any user is logged in)
+  public query func listUsers() : async [AppUser] {
     users.values().toArray();
   };
 
-  public query ({ caller }) func getUserById(userId : Nat) : async ?AppUser {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Unauthorized: Only admins can fetch users");
-    };
+  // PUBLIC - no auth required (AuthContext needs to re-validate session)
+  public query func getUserById(userId : Nat) : async ?AppUser {
     users.get(userId);
   };
 
-  public shared ({ caller }) func createUser(name : Text, pin : Text, isAdmin : Bool) : async Nat {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Unauthorized: Only admins can create users");
-    };
-    let newId = users.toArray().size() + 1;
+  // USER MANAGEMENT (app-level admin auth with requestingUserId)
+  public shared ({ caller }) func createUser(name : Text, pin : Text, isAdmin : Bool, requestingUserId : Nat) : async Nat {
+    requireAppAdmin(requestingUserId);
+
+    let nextId = getNextUserId();
     let user : AppUser = {
-      id = newId;
+      id = nextId;
       name;
       pin;
       isAdmin;
       createdAt = Time.now();
     };
-    users.add(newId, user);
-    newId;
+    users.add(nextId, user);
+    nextId;
   };
 
-  public shared ({ caller }) func updateUserPin(userId : Nat, newPin : Text) : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Unauthorized: Only admins can update PINs");
+  // Helper util to get next unused AppUserId by scanning for the lowest unused ID >= 2
+  func getNextUserId() : Nat {
+    var id = 2;
+    while (users.containsKey(id)) {
+      id += 1;
     };
+    id;
+  };
+
+  public shared ({ caller }) func updateUserPin(userId : Nat, newPin : Text, requestingUserId : Nat) : async () {
+    requireAppAdmin(requestingUserId);
+
     switch (users.get(userId)) {
-      case (null) { Runtime.trap("No user with this ID found") };
+      case (null) { Runtime.trap("We cannot update your PIN. No user with this ID found.") };
       case (?user) {
         let updatedUser = { user with pin = newPin };
         users.add(userId, updatedUser);
@@ -138,19 +179,17 @@ actor {
     };
   };
 
-  public shared ({ caller }) func deleteUser(userId : Nat) : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Unauthorized: Only admins can delete users");
-    };
-    if (not users.containsKey(userId)) { Runtime.trap("No user with this ID found") };
+  public shared ({ caller }) func deleteUser(userId : Nat, requestingUserId : Nat) : async () {
+    requireAppAdmin(requestingUserId);
+    if (not users.containsKey(userId)) { Runtime.trap("This user with the ID you want to delete does not exist.") };
     users.remove(userId);
   };
 
   // --------------------
   // Authentication
   // --------------------
-  public query ({ caller }) func validatePin(userId : Nat, pin : Text) : async Bool {
-    // No authorization check - this is used for authentication itself
+  // PUBLIC - no auth required (used for login)
+  public query func validatePin(userId : Nat, pin : Text) : async Bool {
     switch (users.get(userId)) {
       case (null) { false };
       case (?user) { user.pin == pin };
@@ -160,7 +199,6 @@ actor {
   // --------------------
   // Scan Management
   // --------------------
-
   public shared ({ caller }) func addScan(
     id : Nat,
     timestamp : Int,
@@ -173,9 +211,6 @@ actor {
     prNo : Text,
     userId : Nat,
   ) : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can add scans");
-    };
     if (scans.containsKey(id)) { Runtime.trap("Scan with this ID already exists") };
     let scan : CottonScan = {
       id;
@@ -192,42 +227,30 @@ actor {
     scans.add(id, scan);
   };
 
-  public shared ({ caller }) func deleteScan(id : Nat) : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can delete scans");
-    };
-    if (not scans.containsKey(id)) { Runtime.trap("Scan with this ID does not exist") };
-
-    // Additional check: only allow deletion if admin or scan owner
+  public shared ({ caller }) func deleteScan(id : Nat, requestingUserId : Nat) : async () {
     switch (scans.get(id)) {
-      case (null) { Runtime.trap("Scan with this ID does not exist") };
+      case (null) { Runtime.trap("This scan cannot be deleted, because it does not exist.") };
       case (?scan) {
-        // For now, allow any authenticated user to delete
-        // In a production system, you might want to check scan ownership
+        // Allow deletion if requesting user is the scan owner OR an admin
+        if (scan.userId != requestingUserId and not isAppAdmin(requestingUserId)) {
+          Runtime.trap("Unauthorized: You can only delete your own scans unless you are an admin.");
+        };
         scans.remove(id);
       };
     };
   };
 
-  public query ({ caller }) func getAllScans() : async [CottonScan] {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can view scans");
-    };
+  public query func getAllScans() : async [CottonScan] {
     scans.values().toArray().sort();
   };
 
-  public query ({ caller }) func getScansByUser(userId : Nat) : async [CottonScan] {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Unauthorized: Only users can view scans");
-    };
+  public query func getScansByUser(userId : Nat) : async [CottonScan] {
     let filtered : [CottonScan] = scans.values().toArray().filter(func(scan) { scan.userId == userId });
     filtered.sort();
   };
 
-  public shared ({ caller }) func clearAllScans() : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Unauthorized: Only admins can clear all scans");
-    };
+  public shared ({ caller }) func clearAllScans(requestingUserId : Nat) : async () {
+    requireAppAdmin(requestingUserId);
     scans.clear();
   };
 };

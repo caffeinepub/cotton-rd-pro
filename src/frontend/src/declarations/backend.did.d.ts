@@ -51,10 +51,10 @@ export interface _SERVICE {
     undefined
   >,
   'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
-  'clearAllScans' : ActorMethod<[], undefined>,
-  'createUser' : ActorMethod<[string, string, boolean], bigint>,
-  'deleteScan' : ActorMethod<[bigint], undefined>,
-  'deleteUser' : ActorMethod<[bigint], undefined>,
+  'clearAllScans' : ActorMethod<[bigint], undefined>,
+  'createUser' : ActorMethod<[string, string, boolean, bigint], bigint>,
+  'deleteScan' : ActorMethod<[bigint, bigint], undefined>,
+  'deleteUser' : ActorMethod<[bigint, bigint], undefined>,
   'getAllScans' : ActorMethod<[], Array<CottonScan>>,
   'getCallerUserProfile' : ActorMethod<[], [] | [UserProfile]>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
@@ -64,7 +64,7 @@ export interface _SERVICE {
   'isCallerAdmin' : ActorMethod<[], boolean>,
   'listUsers' : ActorMethod<[], Array<AppUser>>,
   'saveCallerUserProfile' : ActorMethod<[UserProfile], undefined>,
-  'updateUserPin' : ActorMethod<[bigint, string], undefined>,
+  'updateUserPin' : ActorMethod<[bigint, string, bigint], undefined>,
   'validatePin' : ActorMethod<[bigint, string], boolean>,
 }
 export declare const idlService: IDL.ServiceClass;

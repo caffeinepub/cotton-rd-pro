@@ -121,10 +121,10 @@ export interface backendInterface {
     _initializeAccessControlWithSecret(userSecret: string): Promise<void>;
     addScan(id: bigint, timestamp: bigint, rdValue: number, plusBValue: number, grade: string, note: string, companyName: string, lotNo: string, prNo: string, userId: bigint): Promise<void>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
-    clearAllScans(): Promise<void>;
-    createUser(name: string, pin: string, isAdmin: boolean): Promise<bigint>;
-    deleteScan(id: bigint): Promise<void>;
-    deleteUser(userId: bigint): Promise<void>;
+    clearAllScans(requestingUserId: bigint): Promise<void>;
+    createUser(name: string, pin: string, isAdmin: boolean, requestingUserId: bigint): Promise<bigint>;
+    deleteScan(id: bigint, requestingUserId: bigint): Promise<void>;
+    deleteUser(userId: bigint, requestingUserId: bigint): Promise<void>;
     getAllScans(): Promise<Array<CottonScan>>;
     getCallerUserProfile(): Promise<UserProfile | null>;
     getCallerUserRole(): Promise<UserRole>;
@@ -134,7 +134,7 @@ export interface backendInterface {
     isCallerAdmin(): Promise<boolean>;
     listUsers(): Promise<Array<AppUser>>;
     saveCallerUserProfile(profile: UserProfile): Promise<void>;
-    updateUserPin(userId: bigint, newPin: string): Promise<void>;
+    updateUserPin(userId: bigint, newPin: string, requestingUserId: bigint): Promise<void>;
     validatePin(userId: bigint, pin: string): Promise<boolean>;
 }
 import type { AppUser as _AppUser, UserProfile as _UserProfile, UserRole as _UserRole } from "./declarations/backend.did.d.ts";
@@ -182,59 +182,59 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async clearAllScans(): Promise<void> {
+    async clearAllScans(arg0: bigint): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.clearAllScans();
+                const result = await this.actor.clearAllScans(arg0);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.clearAllScans();
+            const result = await this.actor.clearAllScans(arg0);
             return result;
         }
     }
-    async createUser(arg0: string, arg1: string, arg2: boolean): Promise<bigint> {
+    async createUser(arg0: string, arg1: string, arg2: boolean, arg3: bigint): Promise<bigint> {
         if (this.processError) {
             try {
-                const result = await this.actor.createUser(arg0, arg1, arg2);
+                const result = await this.actor.createUser(arg0, arg1, arg2, arg3);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.createUser(arg0, arg1, arg2);
+            const result = await this.actor.createUser(arg0, arg1, arg2, arg3);
             return result;
         }
     }
-    async deleteScan(arg0: bigint): Promise<void> {
+    async deleteScan(arg0: bigint, arg1: bigint): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.deleteScan(arg0);
+                const result = await this.actor.deleteScan(arg0, arg1);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.deleteScan(arg0);
+            const result = await this.actor.deleteScan(arg0, arg1);
             return result;
         }
     }
-    async deleteUser(arg0: bigint): Promise<void> {
+    async deleteUser(arg0: bigint, arg1: bigint): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.deleteUser(arg0);
+                const result = await this.actor.deleteUser(arg0, arg1);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.deleteUser(arg0);
+            const result = await this.actor.deleteUser(arg0, arg1);
             return result;
         }
     }
@@ -364,17 +364,17 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async updateUserPin(arg0: bigint, arg1: string): Promise<void> {
+    async updateUserPin(arg0: bigint, arg1: string, arg2: bigint): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateUserPin(arg0, arg1);
+                const result = await this.actor.updateUserPin(arg0, arg1, arg2);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateUserPin(arg0, arg1);
+            const result = await this.actor.updateUserPin(arg0, arg1, arg2);
             return result;
         }
     }
