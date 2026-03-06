@@ -10,22 +10,62 @@ import type { ActorMethod } from '@icp-sdk/core/agent';
 import type { IDL } from '@icp-sdk/core/candid';
 import type { Principal } from '@icp-sdk/core/principal';
 
+export interface AppUser {
+  'id' : bigint,
+  'pin' : string,
+  'name' : string,
+  'createdAt' : bigint,
+  'isAdmin' : boolean,
+}
 export interface CottonScan {
   'id' : bigint,
   'plusBValue' : number,
+  'userId' : bigint,
   'rdValue' : number,
   'note' : string,
+  'prNo' : string,
+  'lotNo' : string,
   'grade' : string,
   'timestamp' : bigint,
+  'companyName' : string,
 }
+export interface UserProfile { 'userId' : bigint, 'name' : string }
+export type UserRole = { 'admin' : null } |
+  { 'user' : null } |
+  { 'guest' : null };
 export interface _SERVICE {
+  '_initializeAccessControlWithSecret' : ActorMethod<[string], undefined>,
   'addScan' : ActorMethod<
-    [bigint, bigint, number, number, string, string],
+    [
+      bigint,
+      bigint,
+      number,
+      number,
+      string,
+      string,
+      string,
+      string,
+      string,
+      bigint,
+    ],
     undefined
   >,
+  'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
   'clearAllScans' : ActorMethod<[], undefined>,
+  'createUser' : ActorMethod<[string, string, boolean], bigint>,
   'deleteScan' : ActorMethod<[bigint], undefined>,
+  'deleteUser' : ActorMethod<[bigint], undefined>,
   'getAllScans' : ActorMethod<[], Array<CottonScan>>,
+  'getCallerUserProfile' : ActorMethod<[], [] | [UserProfile]>,
+  'getCallerUserRole' : ActorMethod<[], UserRole>,
+  'getScansByUser' : ActorMethod<[bigint], Array<CottonScan>>,
+  'getUserById' : ActorMethod<[bigint], [] | [AppUser]>,
+  'getUserProfile' : ActorMethod<[Principal], [] | [UserProfile]>,
+  'isCallerAdmin' : ActorMethod<[], boolean>,
+  'listUsers' : ActorMethod<[], Array<AppUser>>,
+  'saveCallerUserProfile' : ActorMethod<[UserProfile], undefined>,
+  'updateUserPin' : ActorMethod<[bigint, string], undefined>,
+  'validatePin' : ActorMethod<[bigint, string], boolean>,
 }
 export declare const idlService: IDL.ServiceClass;
 export declare const idlInitArgs: IDL.Type[];

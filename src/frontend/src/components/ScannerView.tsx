@@ -5,8 +5,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
 import {
   AlertCircle,
+  Building2,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -21,7 +23,8 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useAddScan } from "../hooks/useQueries";
+import type { AppUser } from "../backend.d.ts";
+import { useAddScan, useSyncOfflineScans } from "../hooks/useQueries";
 import {
   type CottonGrade,
   type CottonMeasurement,
@@ -46,7 +49,11 @@ const ROI_FRACTION = 0.6;
 // Auto-recalibration interval in ms (30 seconds)
 const AUTO_RECAL_INTERVAL_MS = 30_000;
 
-export default function ScannerView() {
+interface ScannerViewProps {
+  currentUser: AppUser;
+}
+
+export default function ScannerView({ currentUser }: ScannerViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const offscreenCanvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -68,7 +75,15 @@ export default function ScannerView() {
   const [tipsOpen, setTipsOpen] = useState(false);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
 
+  // Sample detail fields
+  const [companyName, setCompanyName] = useState("");
+  const [lotNo, setLotNo] = useState("");
+  const [prNo, setPrNo] = useState("");
+
   const addScan = useAddScan();
+
+  // Sync offline scans to backend on mount
+  useSyncOfflineScans();
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -300,16 +315,29 @@ export default function ScannerView() {
         plusBValue: measurement.plusB,
         grade,
         note: "",
+        companyName,
+        lotNo,
+        prNo,
+        userId: currentUser.id,
       });
       toast.success(`Grade: ${grade}`, {
         description: `Rd: ${measurement.rd.toFixed(1)} | +b: ${measurement.plusB.toFixed(1)}`,
       });
     } catch {
-      toast.error("Failed to save scan to database");
+      toast.error("Failed to save scan");
     }
 
     setIsScanning(false);
-  }, [isActive, calibration, getCanvas, addScan]);
+  }, [
+    isActive,
+    calibration,
+    getCanvas,
+    addScan,
+    companyName,
+    lotNo,
+    prNo,
+    currentUser.id,
+  ]);
 
   const roiSize = Math.floor(
     Math.min(containerSize.width, containerSize.height) * ROI_FRACTION,
@@ -545,6 +573,75 @@ export default function ScannerView() {
           </Button>
         </div>
       </div>
+
+      {/* Sample Details Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="rounded-xl border border-border bg-card px-4 py-3"
+        data-ocid="scanner.details.card"
+      >
+        <div className="flex items-center gap-2 mb-3">
+          <Building2 className="w-3.5 h-3.5 text-primary" />
+          <span className="text-xs font-medium text-foreground">
+            Sample Details
+          </span>
+          <span className="text-[10px] text-muted-foreground ml-auto">
+            optional · persists between scans
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {/* Company Name — full width */}
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="company-name"
+              className="text-xs text-muted-foreground"
+            >
+              Company Name
+            </label>
+            <Input
+              id="company-name"
+              value={companyName}
+              onChange={(e) => setCompanyName(e.target.value)}
+              placeholder="e.g. ABC Cotton Mills"
+              className="h-8 text-xs bg-secondary/50 border-border/60 focus:border-primary/50 placeholder:text-muted-foreground/50"
+              data-ocid="scanner.details.input"
+            />
+          </div>
+
+          {/* Lot No. and PR No. — two columns */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="lot-no" className="text-xs text-muted-foreground">
+                Lot No.
+              </label>
+              <Input
+                id="lot-no"
+                value={lotNo}
+                onChange={(e) => setLotNo(e.target.value)}
+                placeholder="e.g. L-2024-001"
+                className="h-8 text-xs bg-secondary/50 border-border/60 focus:border-primary/50 placeholder:text-muted-foreground/50"
+                data-ocid="scanner.lot.input"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="pr-no" className="text-xs text-muted-foreground">
+                PR No.
+              </label>
+              <Input
+                id="pr-no"
+                value={prNo}
+                onChange={(e) => setPrNo(e.target.value)}
+                placeholder="e.g. PR-2024-055"
+                className="h-8 text-xs bg-secondary/50 border-border/60 focus:border-primary/50 placeholder:text-muted-foreground/50"
+                data-ocid="scanner.pr.input"
+              />
+            </div>
+          </div>
+        </div>
+      </motion.div>
 
       {/* Scan Button */}
       <Button

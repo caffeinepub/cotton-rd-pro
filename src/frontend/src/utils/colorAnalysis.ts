@@ -373,16 +373,32 @@ export function exportToCSV(
     plusBValue: number;
     grade: string;
     note: string;
+    companyName?: string;
+    lotNo?: string;
+    prNo?: string;
   }>,
 ): void {
-  const headers = ["ID", "Timestamp", "Rd", "+b", "Grade", "Note"];
+  const headers = [
+    "ID",
+    "Timestamp",
+    "Rd",
+    "+b",
+    "Grade",
+    "Note",
+    "Company Name",
+    "Lot No.",
+    "PR No.",
+  ];
   const rows = scans.map((s) => [
     s.id.toString(),
     formatTimestamp(s.timestamp),
     s.rdValue.toFixed(2),
     s.plusBValue.toFixed(2),
     `"${s.grade}"`,
-    `"${s.note.replace(/"/g, '""')}"`,
+    `"${(s.note ?? "").replace(/"/g, '""')}"`,
+    `"${(s.companyName ?? "").replace(/"/g, '""')}"`,
+    `"${(s.lotNo ?? "").replace(/"/g, '""')}"`,
+    `"${(s.prNo ?? "").replace(/"/g, '""')}"`,
   ]);
 
   const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");

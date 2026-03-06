@@ -8,47 +8,142 @@
 
 import { IDL } from '@icp-sdk/core/candid';
 
+export const UserRole = IDL.Variant({
+  'admin' : IDL.Null,
+  'user' : IDL.Null,
+  'guest' : IDL.Null,
+});
 export const CottonScan = IDL.Record({
   'id' : IDL.Nat,
   'plusBValue' : IDL.Float64,
+  'userId' : IDL.Nat,
   'rdValue' : IDL.Float64,
   'note' : IDL.Text,
+  'prNo' : IDL.Text,
+  'lotNo' : IDL.Text,
   'grade' : IDL.Text,
   'timestamp' : IDL.Int,
+  'companyName' : IDL.Text,
+});
+export const UserProfile = IDL.Record({
+  'userId' : IDL.Nat,
+  'name' : IDL.Text,
+});
+export const AppUser = IDL.Record({
+  'id' : IDL.Nat,
+  'pin' : IDL.Text,
+  'name' : IDL.Text,
+  'createdAt' : IDL.Int,
+  'isAdmin' : IDL.Bool,
 });
 
 export const idlService = IDL.Service({
+  '_initializeAccessControlWithSecret' : IDL.Func([IDL.Text], [], []),
   'addScan' : IDL.Func(
-      [IDL.Nat, IDL.Int, IDL.Float64, IDL.Float64, IDL.Text, IDL.Text],
+      [
+        IDL.Nat,
+        IDL.Int,
+        IDL.Float64,
+        IDL.Float64,
+        IDL.Text,
+        IDL.Text,
+        IDL.Text,
+        IDL.Text,
+        IDL.Text,
+        IDL.Nat,
+      ],
       [],
       [],
     ),
+  'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
   'clearAllScans' : IDL.Func([], [], []),
+  'createUser' : IDL.Func([IDL.Text, IDL.Text, IDL.Bool], [IDL.Nat], []),
   'deleteScan' : IDL.Func([IDL.Nat], [], []),
+  'deleteUser' : IDL.Func([IDL.Nat], [], []),
   'getAllScans' : IDL.Func([], [IDL.Vec(CottonScan)], ['query']),
+  'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
+  'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
+  'getScansByUser' : IDL.Func([IDL.Nat], [IDL.Vec(CottonScan)], ['query']),
+  'getUserById' : IDL.Func([IDL.Nat], [IDL.Opt(AppUser)], ['query']),
+  'getUserProfile' : IDL.Func(
+      [IDL.Principal],
+      [IDL.Opt(UserProfile)],
+      ['query'],
+    ),
+  'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+  'listUsers' : IDL.Func([], [IDL.Vec(AppUser)], ['query']),
+  'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
+  'updateUserPin' : IDL.Func([IDL.Nat, IDL.Text], [], []),
+  'validatePin' : IDL.Func([IDL.Nat, IDL.Text], [IDL.Bool], ['query']),
 });
 
 export const idlInitArgs = [];
 
 export const idlFactory = ({ IDL }) => {
+  const UserRole = IDL.Variant({
+    'admin' : IDL.Null,
+    'user' : IDL.Null,
+    'guest' : IDL.Null,
+  });
   const CottonScan = IDL.Record({
     'id' : IDL.Nat,
     'plusBValue' : IDL.Float64,
+    'userId' : IDL.Nat,
     'rdValue' : IDL.Float64,
     'note' : IDL.Text,
+    'prNo' : IDL.Text,
+    'lotNo' : IDL.Text,
     'grade' : IDL.Text,
     'timestamp' : IDL.Int,
+    'companyName' : IDL.Text,
+  });
+  const UserProfile = IDL.Record({ 'userId' : IDL.Nat, 'name' : IDL.Text });
+  const AppUser = IDL.Record({
+    'id' : IDL.Nat,
+    'pin' : IDL.Text,
+    'name' : IDL.Text,
+    'createdAt' : IDL.Int,
+    'isAdmin' : IDL.Bool,
   });
   
   return IDL.Service({
+    '_initializeAccessControlWithSecret' : IDL.Func([IDL.Text], [], []),
     'addScan' : IDL.Func(
-        [IDL.Nat, IDL.Int, IDL.Float64, IDL.Float64, IDL.Text, IDL.Text],
+        [
+          IDL.Nat,
+          IDL.Int,
+          IDL.Float64,
+          IDL.Float64,
+          IDL.Text,
+          IDL.Text,
+          IDL.Text,
+          IDL.Text,
+          IDL.Text,
+          IDL.Nat,
+        ],
         [],
         [],
       ),
+    'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
     'clearAllScans' : IDL.Func([], [], []),
+    'createUser' : IDL.Func([IDL.Text, IDL.Text, IDL.Bool], [IDL.Nat], []),
     'deleteScan' : IDL.Func([IDL.Nat], [], []),
+    'deleteUser' : IDL.Func([IDL.Nat], [], []),
     'getAllScans' : IDL.Func([], [IDL.Vec(CottonScan)], ['query']),
+    'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
+    'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
+    'getScansByUser' : IDL.Func([IDL.Nat], [IDL.Vec(CottonScan)], ['query']),
+    'getUserById' : IDL.Func([IDL.Nat], [IDL.Opt(AppUser)], ['query']),
+    'getUserProfile' : IDL.Func(
+        [IDL.Principal],
+        [IDL.Opt(UserProfile)],
+        ['query'],
+      ),
+    'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+    'listUsers' : IDL.Func([], [IDL.Vec(AppUser)], ['query']),
+    'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
+    'updateUserPin' : IDL.Func([IDL.Nat, IDL.Text], [], []),
+    'validatePin' : IDL.Func([IDL.Nat, IDL.Text], [IDL.Bool], ['query']),
   });
 };
 
